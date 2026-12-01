@@ -27,6 +27,15 @@
       - name: logs
         state: present
 
+  pre_tasks:
+    - name: Install GnuPG before importing the ClickHouse repository key
+      ansible.builtin.apt:
+        name: gnupg
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_facts['os_family'] == 'Debian'
+
   roles:
     - role: clickhouse
 

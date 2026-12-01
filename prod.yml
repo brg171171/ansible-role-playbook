@@ -15,4 +15,7 @@ all:
     lighthouse:
       hosts:
         lh01:
-          ansible_host: "{{ lookup('ansible.builtin.env', 'LH_HOST', default=undef()) }}"
+          ansible_host: "{{ lookup('ansible.builtin.env', 'LH_PRIVATE_IP', default=undef()) }}"
+          ansible_ssh_common_args: "-o ProxyJump=yc-user@{{ lookup('ansible.builtin.env', 'CH_HOST', default=undef()) }}"
+
+
