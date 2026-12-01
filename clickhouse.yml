@@ -1,0 +1,56 @@
+---
+- name: Configure ClickHouse
+  hosts: clickhouse
+  become: true
+  gather_facts: true
+  tags:
+    - clickhouse
+
+  vars:
+    # Клиент на самом сервере использует loopback.
+    # Vector и Nginx обращаются к внутреннему IPv4 сервера ClickHouse.
+    clickhouse_listen_host:
+      - "127.0.0.1"
+      - "{{ clickhouse_endpoint_host }}"
+
+    clickhouse_http_port: "{{ clickhouse_endpoint_port }}"
+
+    # Только для изолированного учебного стенда.
+    # Разрешаем клиентов с двух конкретных ВМ, а не со всего интернета.
+    clickhouse_networks_default:
+      - "127.0.0.1"
+      - "{{ lookup('ansible.builtin.env', 'VECTOR_PRIVATE_IP', default=undef()) }}/32"
+      - "{{ lookup('ansible.builtin.env', 'LH_PRIVATE_IP', default=undef()) }}/32"
+
+    # Базу logs создаёт сама роль ClickHouse.
+    clickhouse_dbs_custom:
+      - name: logs
+        state: present
+
+  roles:
+    - role: clickhouse
+
+  post_tasks:
+    - name: Prepare events table for Vector
+      when: not ansible_check_mode
+      block:
+        - name: Check whether logs.events exists
+          ansible.builtin.command:
+            argv:
+              - clickhouse-client
+              - --query
+              - "EXISTS TABLE logs.events"
+          register: events_table
+          changed_when: false
+
+        - name: Create logs.events if missing
+          ansible.builtin.command:
+            argv:
+              - clickhouse-client
+              - --query
+              - >-
+                CREATE TABLE IF NOT EXISTS logs.events
+                (message String)
+                ENGINE = Log
+          when: events_table.stdout | trim == '0'
+          changed_when: true

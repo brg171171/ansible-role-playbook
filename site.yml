@@ -1,4 +1,7 @@
 ---
+- name: Run ClickHouse play
+  ansible.builtin.import_playbook: clickhouse.yml
+
 - name: Configure Vector
   hosts: vector
   become: true
@@ -10,3 +13,15 @@
     vector_clickhouse_port: "{{ clickhouse_endpoint_port }}"
   roles:
     - role: vector
+
+- name: Serve LightHouse with Nginx
+  hosts: lighthouse
+  become: true
+  gather_facts: false
+  tags:
+    - lighthouse
+  vars:
+    lighthouse_clickhouse_host: "{{ clickhouse_endpoint_host }}"
+    lighthouse_clickhouse_port: "{{ clickhouse_endpoint_port }}"
+  roles:
+    - role: lighthouse
