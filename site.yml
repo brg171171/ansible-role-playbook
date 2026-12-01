@@ -1,0 +1,12 @@
+---
+- name: Configure Vector
+  hosts: vector
+  become: true
+  gather_facts: false
+  tags:
+    - vector
+  vars:
+    vector_clickhouse_host: "{{ clickhouse_endpoint_host }}"
+    vector_clickhouse_port: "{{ clickhouse_endpoint_port }}"
+  roles:
+    - role: vector

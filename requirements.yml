@@ -1,0 +1,12 @@
+---
+- name: clickhouse
+  src: git@github.com:AlexeySetevoi/ansible-clickhouse.git
+  scm: git
+  version: "1.13"
+
+- name: vector
+  src: git@github.com:brg171171/vector-role.git
+  scm: git
+  version: "1.0.1"
+
+
