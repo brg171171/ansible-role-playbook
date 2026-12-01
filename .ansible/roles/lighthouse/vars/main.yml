@@ -1,0 +1,4 @@
+---
+lighthouse_web_parent: /var/www
+lighthouse_service_name: nginx
+lighthouse_archive_path: "/var/cache/lighthouse-{{ lighthouse_revision }}.tar.gz"

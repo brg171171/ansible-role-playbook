@@ -1,0 +1,82 @@
+---
+- name: Install Nginx and archive tools
+  ansible.builtin.apt:
+    name: [nginx, tar, gzip]
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+    policy_rc_d: 101
+- name: Download pinned LightHouse archive
+  ansible.builtin.get_url:
+    url: "https://codeload.github.com/VKCOM/lighthouse/tar.gz/{{ lighthouse_revision }}"
+    dest: "{{ lighthouse_archive_path }}"
+    checksum: "sha256:{{ lighthouse_sha256 }}"
+    mode: "0644"
+- name: Inspect downloaded archive
+  ansible.builtin.stat:
+    path: "{{ lighthouse_archive_path }}"
+  register: lh_archive
+- name: Ensure static site parent directory exists
+  ansible.builtin.file:
+    path: "{{ lighthouse_web_parent }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+- name: Inspect actual static site parent directory
+  ansible.builtin.stat:
+    path: "{{ lighthouse_web_parent }}"
+  register: lh_web_root
+- name: Extract versioned static site
+  ansible.builtin.unarchive:
+    src: "{{ lighthouse_archive_path }}"
+    dest: "{{ lighthouse_web_parent }}"
+    remote_src: true
+    owner: root
+    group: root
+  when: not ansible_check_mode or (lh_archive.stat.isreg | default(false) and lh_web_root.stat.isdir | default(false))
+- name: Inspect Nginx installation
+  ansible.builtin.stat:
+    path: /etc/nginx/conf.d
+  register: nginx_dir
+- name: Configure installed Nginx
+  when: not ansible_check_mode or nginx_dir.stat.exists
+  block:
+    - name: Disable distribution default site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload Nginx
+    - name: Install LightHouse virtual host
+      ansible.builtin.template:
+        src: lighthouse.conf.j2
+        dest: /etc/nginx/conf.d/lighthouse.conf
+        mode: "0644"
+      notify: Reload Nginx
+    - name: Validate complete Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      when: not ansible_check_mode
+    - name: Enable and start Nginx
+      ansible.builtin.service:
+        name: "{{ lighthouse_service_name }}"
+        enabled: true
+        state: started
+- name: Apply Nginx configuration before testing
+  ansible.builtin.meta: flush_handlers
+- name: Verify LightHouse page
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ lighthouse_port }}/"
+    return_content: true
+  register: lh_page
+  failed_when: "lh_page.status != 200 or '<title>LightHouse</title>' not in lh_page.content"
+  when: not ansible_check_mode
+- name: Verify ClickHouse through Nginx
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ lighthouse_port }}/clickhouse/"
+    method: POST
+    body: SELECT 1
+    return_content: true
+  register: lh_sql
+  failed_when: "lh_sql.status != 200 or lh_sql.content | trim != '1'"
+  when: not ansible_check_mode

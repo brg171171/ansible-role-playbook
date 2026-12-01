@@ -1,0 +1,6 @@
+---
+lighthouse_revision: d701335c25cd1bb9b5155711190bad8ab852c2ce
+lighthouse_sha256: a8eb768368291b9b6eb110acda26d29bbc8396441d3716990901c812924ea37d
+lighthouse_port: 8080
+lighthouse_clickhouse_host: "{{ undef(hint='Set lighthouse_clickhouse_host in inventory or play vars') }}"
+lighthouse_clickhouse_port: 8123
